@@ -15,7 +15,7 @@ These protect our users' game accounts. A PR that breaks them will not be merged
 - ✅ Only use standard OS audio APIs (WASAPI, loopback, virtual audio devices).
 - ✅ The overlay is an ordinary always-on-top, click-through window. If that doesn't show over
   exclusive fullscreen, the answer is "use borderless windowed", not hooking.
-- ✅ Global hotkeys use standard OS keyboard hooks, the same thing Discord and OBS use.
+- ✅ Global hotkeys use Windows' `RegisterHotKey`, not a keyboard hook (a hook would delay every key press).
 
 ### Privacy rules
 

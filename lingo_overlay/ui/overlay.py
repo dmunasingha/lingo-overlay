@@ -9,7 +9,9 @@ import tkinter as tk
 class Overlay:
     def __init__(self, cfg, ui_q, state):
         self.cfg, self.ui_q, self.state = cfg, ui_q, state
+        prev = self._foreground()
         self.root = tk.Tk()
+        self.root.withdraw()  # before anything maps the window
         self.root.overrideredirect(True)
         self.root.attributes("-topmost", True)
         self.root.attributes("-alpha", cfg.overlay_opacity)
@@ -22,9 +24,9 @@ class Overlay:
         )
         self.label.pack()
         self.hide_at = 0
-        self.root.withdraw()
         self.root.update_idletasks()
         self._click_through()
+        self._give_back_focus(prev)
         self.root.after(50, self.poll)
 
     def _click_through(self):
@@ -38,6 +40,23 @@ class Overlay:
             style | WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW | WS_EX_NOACTIVATE,
         )
 
+    @staticmethod
+    def _foreground():
+        fn = ctypes.windll.user32.GetForegroundWindow
+        fn.restype = ctypes.c_void_p
+        return fn()
+
+    def _give_back_focus(self, prev):
+        """Tk may activate its window (creation, first deiconify); never keep focus from the game."""
+        if prev and self._foreground() == (self._hwnd() or 0) != prev:
+            ctypes.windll.user32.SetForegroundWindow(ctypes.c_void_p(prev))
+
+    def _hwnd(self):
+        fn = ctypes.windll.user32.GetParent
+        fn.restype = ctypes.c_void_p
+        wid = self.root.winfo_id()
+        return fn(ctypes.c_void_p(wid)) or wid
+
     def show(self, text, seconds=None):
         if not self.cfg.overlay_enabled:
             return
@@ -48,8 +67,9 @@ class Overlay:
         x = (sw - w) // 2
         y = sh - h - self.cfg.overlay_bottom_offset
         self.root.geometry(f"{w}x{h}+{x}+{y}")
+        prev = self._foreground()
         self.root.deiconify()
-        self.root.attributes("-topmost", True)
+        self._give_back_focus(prev)
         self.hide_at = time.time() + (seconds or self.cfg.overlay_seconds)
 
     def poll(self):
