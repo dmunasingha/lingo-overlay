@@ -4,7 +4,7 @@
 
   "skip_languages": ["en"],
   "skip_threshold": 0.25,
-  "min_language_prob": 0.5,
+  "min_language_prob": 0.6,
   "text_translation": ["zh", "yue"],
   "chinese_asr": "whisper",
   "mt_threads": 2,
@@ -31,7 +31,7 @@
   "vad_slow_silence_ms": 700,
   "vad_merge_gap_ms": 300,
   "vad_max_segment_s": 7,
-  "vad_min_speech_ms": 400,
+  "vad_min_speech_ms": 300,
   "vad_threshold_db": -45,
 
   "voice_enabled": false,
