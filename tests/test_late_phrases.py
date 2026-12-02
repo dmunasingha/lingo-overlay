@@ -56,7 +56,7 @@ def test_piled_up_phrases_are_kept_for_the_log(monkeypatch, tmp_path):
 
 
 def test_no_limit_keeps_the_old_behaviour(monkeypatch, tmp_path):
-    subs, lines = run_loop(monkeypatch, tmp_path, [30])
+    subs, lines = run_loop(monkeypatch, tmp_path, [30], max_subtitle_lag_s=0)
     assert len(subs) == 1 and "late" not in lines[0]
 
 

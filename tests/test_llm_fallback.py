@@ -60,7 +60,7 @@ def test_unsupported_language_goes_to_fallback():
     assert t.translate("x", "ja") == "opus"
 
 
-def test_off_by_default_and_missing_model_is_not_fatal(tmp_path):
-    assert Config().mt_backend == "opus"
+def test_missing_model_is_not_fatal(tmp_path):
+    assert Config().mt_backend == "qwen"  # Opus-MT stays the fallback
     pytest.importorskip("llm_translate")
     assert llm.load_qwen(tmp_path, {"zh"}, 2, lambda *a: None) is None

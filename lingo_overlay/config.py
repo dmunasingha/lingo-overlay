@@ -29,37 +29,37 @@ class ConfigError(ValueError):
 class Config(Mapping):
     # Audio input
     input_device: str = "CABLE Output"
-    fallback_to_speaker_loopback: bool = True
+    fallback_to_speaker_loopback: bool = False
 
     # Language skipping
-    skip_languages: list[str] = field(default_factory=lambda: ["en"])
+    skip_languages: list[str] = field(default_factory=lambda: ["en", "haw", "nn"])
     skip_threshold: float = 0.25
-    min_language_prob: float = 0.5  # below this Whisper is unsure: usually not speech
+    min_language_prob: float = 0.6  # below this Whisper is unsure: usually not speech
     lid_backend: str = "whisper"  # "whisper" | "speechbrain" (fast gate before Whisper)
     lid_confidence: float = 0.5
     lid_threads: int = 2
 
     # Text translation (transcript in the original language -> English text)
     text_translation: list[str] = field(default_factory=lambda: ["zh", "yue"])  # Opus-MT languages
-    chinese_asr: str = "whisper"  # "whisper" | "sensevoice" (opt-in: FunASR model licence)
-    mt_backend: str = "opus"  # "opus" | "qwen" (better Chinese, ~1-1.7 GB RAM, opus as fallback)
+    chinese_asr: str = "sensevoice"  # "sensevoice" (FunASR model licence) | "whisper"
+    mt_backend: str = "qwen"  # "opus" | "qwen" (better Chinese, ~1-1.7 GB RAM, opus as fallback)
     mt_threads: int = 2
     game_glossary: bool = True  # keep VALORANT names/slang intact (glossary/valorant.json)
 
     # Chat log (logs/chat-*.txt) and telling voices apart
-    chat_log: bool = False
-    chat_log_skipped: bool = True  # also log skipped languages (English) as transcripts
+    chat_log: bool = True
+    chat_log_skipped: bool = False  # also log skipped languages (English) as transcripts
     speaker_id: bool = False  # label voices "Voice 1", "Voice 2", ... (CAM++, ~28 MB)
     speaker_threshold: float = 0.5  # voice similarity needed to count as the same person
 
     # A phrase ready later than this after speech ended is only logged, not shown (0 = no limit)
-    max_subtitle_lag_s: float = 0
+    max_subtitle_lag_s: float = 4.0
 
     # Whisper
     model: str = "small"
     backend: str = "whisper.cpp"  # "whisper.cpp" | "faster-whisper"
     whispercpp_quant: str = "q8_0"
-    whispercpp_min_ctx: int = 256
+    whispercpp_min_ctx: int = 512
     device: str = "cpu"
     compute_type: str = "int8"
     cpu_threads: int = 4
@@ -78,7 +78,7 @@ class Config(Mapping):
     vad_fall_db: float = 3.0
     vad_peak_db: float = 3.0
     vad_max_segment_s: float = 7
-    vad_min_speech_ms: float = 400
+    vad_min_speech_ms: float = 300
     vad_threshold_db: float = -45
 
     # Text-to-speech

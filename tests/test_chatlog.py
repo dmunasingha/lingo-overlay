@@ -47,7 +47,7 @@ def test_chat_log_line_and_file(tmp_path):
         line, "21:04:13  [EN]  Spike down B."]
 
 
-def test_config_defaults_off():
+def test_config_defaults():
     cfg = Config()
-    assert not cfg.chat_log and not cfg.speaker_id
-    assert cfg.chat_log_skipped and cfg.speaker_threshold == 0.5
+    assert cfg.chat_log and not cfg.speaker_id
+    assert not cfg.chat_log_skipped and cfg.speaker_threshold == 0.5
