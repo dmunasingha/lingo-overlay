@@ -94,8 +94,10 @@ Run the game in **Borderless Windowed** mode so the subtitle overlay shows on to
 | `lid_threads` | `2` | CPU threads for the gate |
 | `text_translation` | `["zh", "yue"]` | Languages transcribed in the original language and translated as text with Opus-MT (better than Whisper's own translation for Chinese). `[]` = Whisper translates everything. The model (~85 MB) is downloaded and converted once |
 | `chinese_asr` | `whisper` | `sensevoice` = recognise Chinese/Cantonese speech with SenseVoice-Small instead of Whisper: far more accurate and faster (~0.15 s). Opt-in because of its licence; needs `pip install -r requirements-sensevoice.txt`, then downloads ~155 MB once |
-| `mt_threads` | `2` | CPU threads for Opus-MT and SenseVoice |
+| `mt_backend` | `opus` | `qwen` = translate Chinese with a local Qwen2.5-1.5B model first (better slang and grammar, about 0.3 s and 1 to 1.7 GB RAM) and fall back to Opus-MT if it fails. Needs `llm_translate.py`, and `models/llm` to hold llama.cpp and the model |
+| `mt_threads` | `2` | CPU threads for Opus-MT, SenseVoice and Qwen |
 | `game_glossary` | `true` | Keep VALORANT agent, weapon and map names intact in translations ("这个clo" → "this Clove", 幻影 → Phantom). The word list is `glossary/valorant.json`; fixes welcome |
+| `max_subtitle_lag_s` | `0` | A translation ready later than this many seconds after the speech ended is written to the chat log only, not shown. Phrases that pile up are also logged when idle (needs `chat_log`). `0` = no limit |
 | `voice_enabled` | `false` | Speak translations |
 | `overlay_font_size`, `overlay_seconds`, `overlay_bottom_offset`, `overlay_opacity` | | Subtitle look |
 

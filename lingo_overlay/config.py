@@ -42,8 +42,18 @@ class Config(Mapping):
     # Text translation (transcript in the original language -> English text)
     text_translation: list[str] = field(default_factory=lambda: ["zh", "yue"])  # Opus-MT languages
     chinese_asr: str = "whisper"  # "whisper" | "sensevoice" (opt-in: FunASR model licence)
+    mt_backend: str = "opus"  # "opus" | "qwen" (better Chinese, ~1-1.7 GB RAM, opus as fallback)
     mt_threads: int = 2
     game_glossary: bool = True  # keep VALORANT names/slang intact (glossary/valorant.json)
+
+    # Chat log (logs/chat-*.txt) and telling voices apart
+    chat_log: bool = False
+    chat_log_skipped: bool = True  # also log skipped languages (English) as transcripts
+    speaker_id: bool = False  # label voices "Voice 1", "Voice 2", ... (CAM++, ~28 MB)
+    speaker_threshold: float = 0.5  # voice similarity needed to count as the same person
+
+    # A phrase ready later than this after speech ended is only logged, not shown (0 = no limit)
+    max_subtitle_lag_s: float = 0
 
     # Whisper
     model: str = "small"
@@ -116,10 +126,10 @@ class Config(Mapping):
                 e.append(f"'{name}' must be {bounds} (got {v!r})")
 
         for name in ("skip_threshold", "min_language_prob", "lid_confidence", "vad_speech_threshold",
-                     "voice_volume", "overlay_opacity"):
+                     "voice_volume", "overlay_opacity", "speaker_threshold"):
             rng(name, 0, 1)
         for name in ("cpu_threads", "lid_threads", "mt_threads", "whispercpp_min_ctx", "vad_merge_gap_ms",
-                     "vad_fragment_ms", "vad_fall_db", "vad_peak_db", "vad_min_speech_ms"):
+                     "vad_fragment_ms", "max_subtitle_lag_s", "vad_fall_db", "vad_peak_db", "vad_min_speech_ms"):
             rng(name, 0)
         for name in ("vad_silence_ms", "vad_fast_silence_ms", "vad_slow_silence_ms",
                      "vad_max_segment_s", "overlay_seconds"):

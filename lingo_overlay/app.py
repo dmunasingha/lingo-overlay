@@ -4,14 +4,17 @@ import queue
 import sys
 import threading
 import time
+from collections import deque
 
-from lingo_overlay import perf_limits
+from lingo_overlay import ROOT, perf_limits
 from lingo_overlay.asr import load_model
 from lingo_overlay.audio.capture import capture_loop, print_devices
+from lingo_overlay.chatlog import ChatLog
 from lingo_overlay.config import ConfigError, load_config
 from lingo_overlay.hotkeys import setup_hotkeys
 from lingo_overlay.langid import lid_gate, load_lid
 from lingo_overlay.log import log
+from lingo_overlay.speakers import load_voice_tracker
 from lingo_overlay.tts import tts_loop
 from lingo_overlay.ui import Overlay
 
@@ -21,21 +24,35 @@ def translate_loop(cfg, seg_q, ui_q, tts_q, state):
     model = load_model(cfg)
     lid = load_lid(cfg)
     lid_conf = float(cfg.lid_confidence)
+    voices = load_voice_tracker(cfg, ROOT, log)
+    chat = ChatLog(ROOT / "logs") if cfg.chat_log else None
+    if chat:
+        log(f"Chat log: {chat.path}")
     log("Model ready. Listening for speech...")
     ui_q.put(("status", "Translator ready"))
     skip = {s.lower() for s in cfg.skip_languages}
     skip_thr = cfg.skip_threshold
     min_lang_prob = cfg.min_language_prob
 
+    max_lag = cfg.max_subtitle_lag_s
+    backlog = deque(maxlen=30)  # phrases that fell behind: translated when idle, for the log only
+
     while not state["quit"]:
+        late = False
         try:
-            audio, t_end = seg_q.get(timeout=0.5)
+            audio, t_end = seg_q.get(timeout=0.05 if backlog else 0.5)
         except queue.Empty:
-            continue
-        # Keep latency low: if phrases piled up, drop the oldest ones.
-        while seg_q.qsize() > 2:
+            if not backlog:
+                continue
+            audio, t_end = backlog.popleft()
+            late = True
+        # Keep latency low: if phrases piled up, set the oldest ones aside.
+        while not late and seg_q.qsize() > 2:
+            if chat and max_lag:
+                backlog.append((audio, t_end))
             audio, t_end = seg_q.get_nowait()
         if not state["enabled"]:
+            backlog.clear()
             continue
 
         t0 = time.time()
@@ -45,13 +62,31 @@ def translate_loop(cfg, seg_q, ui_q, tts_q, state):
                 log(f"skip  ({lang} {prob:.0%}, fast LID, {time.time() - t0:.2f}s)")
                 continue
         lang, prob, text = model.run(audio, skip, skip_thr, min_lang_prob)
+        subtitle = text is not None
+        if (text is None and chat and cfg.chat_log_skipped and lang in skip
+                and prob >= min_lang_prob):
+            text = model.translate(audio, lang)  # English: just the transcript, for the log
         if text is None:
             log(f"skip  ({lang} {prob:.0%}, {time.time() - t0:.2f}s)")
             continue
-
         lag = time.time() - t_end
+        late = late or bool(max_lag and lag > max_lag)
+        voice = None
+        if voices is not None:
+            voice, _ = voices.identify(audio)
+        if chat:
+            chat.write(t_end - len(audio) / 16000, voice, lang,
+                       f"{text}  (late, not shown)" if late and subtitle else text,
+                       getattr(model, "last_source", None))
+        if not subtitle:
+            log(f"{voice or ''} [{lang.upper()} {prob:.0%}] {text}   (logged only)")
+            continue
+
+        if late:
+            log(f"{voice or ''} [{lang.upper()} {prob:.0%}] {text}   ({lag:.1f}s late, logged only)")
+            continue
         heard = getattr(model, "last_source", None)
-        log(f"[{lang.upper()} {prob:.0%}] {text}   "
+        log(f"{voice + ' ' if voice else ''}[{lang.upper()} {prob:.0%}] {text}   "
             f"(took {time.time() - t0:.2f}s, {lag:.2f}s after speech ended)"
             + (f"   heard: {heard}" if heard else ""))
         state["last"] = (lang, text)
