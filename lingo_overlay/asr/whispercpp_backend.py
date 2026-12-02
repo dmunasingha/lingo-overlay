@@ -23,6 +23,7 @@ SOURCE_HALLUCINATIONS = (
 )
 
 FULL_CTX = 1500  # 30 s of 20 ms encoder frames
+RESCUE_MIN_PROB = 0.2  # Whisper must give Chinese at least this much before SenseVoice decides
 MIN_SAMPLES = int(1.1 * 16000)  # whisper.cpp skips audio shorter than 1 s; pad short callouts
 
 
@@ -51,6 +52,7 @@ class WhisperCppModel(ASRBackend):
         self.source_asr = source_asr
         self.last_source = None  # original-language transcript of the last MT phrase (for logs)
         self._skip = set()
+        self._probs = {}
         self.model = Model(
             str(model_path),
             redirect_whispercpp_logs_to=None,
@@ -91,12 +93,33 @@ class WhisperCppModel(ASRBackend):
     def run(self, audio, skip, skip_thr, min_lang_prob=0.0):
         self.last_source = None
         self._skip = set(skip)  # translate() needs it for the SenseVoice second opinion
-        return super().run(audio, skip, skip_thr, min_lang_prob)
+        self._probs = {}
+        lang, prob, text = super().run(audio, skip, skip_thr, min_lang_prob)
+        if text is None:
+            return self._rescue_chinese(audio, lang, prob)
+        return lang, prob, text
+
+    def _rescue_chinese(self, audio, lang, prob):
+        """Whisper skipped a phrase it partly thought was Chinese: let SenseVoice decide.
+
+        Short callouts often score below the limits. SenseVoice is far better on Chinese, but it
+        can call e.g. Russian Chinese, so it only gets a say when Whisper also suspects Chinese.
+        """
+        p_zh = float(sum(self._probs.get(c, 0.0) for c in ("zh", "yue")))
+        if (self.mt is None or self.source_asr is None or not self.mt.supports("zh")
+                or p_zh < RESCUE_MIN_PROB or self.last_source is not None):
+            return lang, prob, None
+        source, heard = self.source_asr.transcribe(self._prepare(audio))
+        if heard not in self.source_asr.languages:
+            return lang, prob, None
+        text = self._translate_text(source, "zh")
+        return ("zh", p_zh, text) if text is not None else (lang, prob, None)
 
     def detect_language(self, audio):
         audio = self._prepare(audio)
         self._set_ctx(self.audio_ctx(len(audio)), audio)
         _, probs = self.model.auto_detect_language(audio)
+        self._probs = probs
         return probs
 
     def translate(self, audio, lang):

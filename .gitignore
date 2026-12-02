@@ -18,6 +18,7 @@ models/
 *.flac
 benchmarks/results/
 benchmarks/clips/
+logs/
 
 # Editors / OS
 .vscode/

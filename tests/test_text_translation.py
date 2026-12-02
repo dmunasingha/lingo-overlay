@@ -126,9 +126,9 @@ def test_translator_aliases_cantonese_to_chinese_model():
 def test_config_defaults_and_opt_in():
     cfg = Config()
     assert cfg.text_translation == ["zh", "yue"]
-    assert cfg.chinese_asr == "whisper"  # SenseVoice is opt-in (license)
+    assert cfg.chinese_asr == "sensevoice"
     assert cfg.game_glossary is True
-    assert load_source_asr(cfg) is None
+    assert load_source_asr(cfg.replace(chinese_asr="whisper")) is None
     assert load_source_asr(cfg.replace(chinese_asr="nope")) is None
     assert load_text_translator(cfg.replace(text_translation=[])) is None
 
